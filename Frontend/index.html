@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TunnelGuard Pro | Underground Monitoring</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="rail">
+  <div class="rail-logo">
+    <div class="ic"><i class="fas fa-shield-halved"></i></div>
+    <div><b>TunnelGuard</b><span>CONTROL ROOM</span></div>
+  </div>
+  <div class="rail-section-label">Actions</div>
+  <button class="rail-btn" onclick="exportData()"><span class="ico"><i class="fas fa-download"></i></span><span>Export Data</span></button>
+  <button class="rail-btn danger" onclick="simulateEmergency()"><span class="ico"><i class="fas fa-bolt"></i></span><span>Test Emergency</span></button>
+  <button class="rail-btn danger" id="stopEmergencyBtn" onclick="stopEmergency()" style="display:none"><span class="ico"><i class="fas fa-stop-circle"></i></span><span>Stop Emergency</span></button>
+  <button class="rail-btn" onclick="showHistory()"><span class="ico"><i class="fas fa-clock-rotate-left"></i></span><span>View History</span></button>
+  <button class="rail-btn" onclick="openMap()"><span class="ico"><i class="fas fa-map-location-dot"></i></span><span>Tunnel Hub</span></button>
+  <button class="rail-btn" onclick="addNewSensor()"><span class="ico"><i class="fas fa-plus"></i></span><span>Add Sensor</span></button>
+  <button class="rail-btn" onclick="generateComprehensiveReport()"><span class="ico"><i class="fas fa-file-lines"></i></span><span>Generate Report</span></button>
+  <button class="rail-btn" onclick="viewAIReport()"><span class="ico"><i class="fas fa-robot"></i></span><span>AI Report</span></button>
+  <div class="rail-spacer"></div>
+  <div class="rail-status">
+    <div class="rail-status-row"><span class="rail-status-dot"></span><span>1 device online</span></div>
+    <div class="rail-status-row" style="margin-top:6px;"><i class="fas fa-signal" style="font-size:10px;color:var(--dim);"></i><span>Uptime <span id="uptime">00:00:00</span></span></div>
+  </div>
+</nav>
+
+<div class="main">
+
+  <!-- TOP STRIP: real alert box + real flood banner + real last-update -->
+  <div class="top-strip">
+    <div class="alert-box" id="alertMessage">
+      <h3><i class="fas fa-shield-halved"></i> System Alert</h3>
+      <p id="alertText">✅ System operating normally</p>
+      <div class="alert-actions">
+  <button id="ackBtn" class="btn btn-ack" onclick="acknowledgeAlert()" style="display:none;">
+    <i class="fas fa-check"></i> Acknowledge
+  </button>
+  <span id="ackNote" class="ack-note" style="display:none;"></span>
+</div>
+    </div>
+    <div id="floodPrediction" class="flood-banner">
+      <i class="fas fa-water flood-icon"></i>
+      <span id="floodText"></span>
+    </div>
+    <span class="live-chip"><span class="live-dot"></span><span id="lastUpdate">Last update: --</span></span>
+  </div>
+
+  <!-- AI Anomaly Panel -->
+  <div id="aiAlertsPanel" class="ai-alerts-panel">
+    <h2><i class="fas fa-robot"></i> AI Anomaly Detection</h2>
+    <div id="aiAlertsList"></div>
+  </div>
+
+  <!-- BENTO GRID -->
+  <div class="dashboard-grid">
+
+    <!-- Water level — hero -->
+    <div class="card water-card">
+      <h2><i class="fas fa-droplet"></i> Water Level</h2>
+      <div class="glass-row">
+        <div>
+          <div class="glass-val"><span id="water">--</span><span style="font-size:20px;">cm</span></div>
+          <div class="glass-safe" id="waterSafeLabel">--</div>
+          <div class="glass-desc">Proximity: <span id="waterStatus" class="water-status">--</span></div>
+          <div class="trend-row" style="margin-top:10px;">
+  <span id="waterDelta" class="delta">—</span>
+  <span id="waterMinMax" class="minmax">Last 15 min: —</span>
+</div>
+        </div>
+        <div class="glass-box">
+          <div class="glass-lines">
+            <div style="top:0%"><span class="tag">critical</span></div>
+            <div style="top:25%"><span class="tag">warning</span></div>
+            <div style="top:50%"><span class="tag">safe</span></div>
+          </div>
+          <div class="glass-fill" id="waterFill" style="height:0%;"><div class="glass-wave"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Zone -->
+    <div class="card zone-card">
+      <h2><i class="fas fa-location-dot"></i> Monitoring Zone</h2>
+      <div class="zone-name" id="zone">Tunnel A</div>
+      <div class="zone-meta">Section C-12 &nbsp;·&nbsp; Depth 45m</div>
+      <div class="schematic">
+        <svg width="52" height="58" viewBox="0 0 46 52">
+          <path d="M2,52 L2,20 A21,21 0 0 1 44,20 L44,52" fill="none" stroke="#3a4454" stroke-width="2.5"/>
+          <line x1="2" y1="52" x2="44" y2="52" stroke="#3a4454" stroke-width="2.5"/>
+          <circle cx="23" cy="34" r="3" fill="var(--amber)"/>
+          <line x1="23" y1="34" x2="23" y2="52" stroke="var(--amber)" stroke-width="1.5" stroke-dasharray="2,2"/>
+        </svg>
+        <div class="schematic-txt">Depth <b>45m</b><br>Surface access <b>210m N</b><br>Nearest exit <b>Shaft 3</b></div>
+      </div>
+    </div>
+
+    <!-- Temperature -->
+    <div class="card temp-card">
+      <h2><i class="fas fa-temperature-half"></i> Temperature</h2>
+      <div class="ring-wrap">
+        <svg width="96" height="96" viewBox="0 0 88 88">
+          <circle cx="44" cy="44" r="36" fill="none" stroke="#2a3240" stroke-width="9"/>
+          <circle id="tempRing" cx="44" cy="44" r="36" fill="none" stroke="var(--green)" stroke-width="9"
+            stroke-linecap="round" stroke-dasharray="226.2" stroke-dashoffset="226.2"
+            transform="rotate(-90 44 44)" style="transition:stroke-dashoffset .6s ease, stroke .3s ease;"/>
+        </svg>
+        <div class="ring-num"><span id="temperature">--</span>°</div>
+        <div class="ring-unit">CELSIUS</div>
+      </div>
+      <div class="ring-safe" id="tempSafeLabel">Safe &lt; 35°C</div>
+      <div class="spark-label">Recent trend</div>
+      <canvas class="spark" id="tempSpark"></canvas>
+      <div class="trend-row">
+  <span id="tempDelta" class="delta">—</span>
+  <span id="tempMinMax" class="minmax">Last 15 min: —</span>
+</div>
+    </div>
+
+    <!-- Gas -->
+    <div class="card gas-card">
+      <h2><i class="fas fa-wind"></i> Gas Concentration</h2>
+      <div class="gas-top">
+        <div><div class="gas-val" id="gasVal"><span id="gas">--</span></div><div class="gas-unit">PPM</div></div>
+        <span class="gas-badge" id="gasBadge"><i class="fas fa-check"></i> SAFE</span>
+      </div>
+      <div class="thresh-bar">
+        <div class="seg" style="width:68%;background:var(--green);"></div>
+        <div class="seg" style="width:12%;background:var(--amber);"></div>
+        <div class="seg" style="width:20%;background:var(--red);"></div>
+        <div class="thresh-marker" id="gasMarker" style="left:0%;"></div>
+      </div>
+      <div class="thresh-labels"><span>0</span><span>170 warning</span><span>200 danger</span></div>
+      <div class="gas-spark-wrap">
+        <div class="spark-label">Recent trend</div>
+        <canvas class="spark" id="gasSpark"></canvas>
+        <div class="trend-row">
+  <span id="gasDelta" class="delta">—</span>
+  <span id="gasMinMax" class="minmax">Last 15 min: —</span>
+</div>
+      </div>
+    </div>
+
+    <!-- System Status -->
+    <div class="card status-card">
+      <h2><i class="fas fa-shield"></i> System Status</h2>
+      <div class="lcd">
+        <div class="lcd-label">STATUS</div>
+        <div class="lcd-val" id="status" style="color:var(--green);">--</div>
+        <div class="lcd-sub" id="statusText">Waiting for data…</div>
+      </div>
+      <div class="status-info">
+        <span id="statusIndicator" class="status-dot" style="background:var(--green)"></span>
+      </div>
+    </div>
+
+    <!-- Humidity -->
+    <div class="card humidity-card">
+      <h2><i class="fas fa-cloud"></i> Humidity</h2>
+      <div class="simple-val"><span id="humidity">--</span><span style="font-size:13px;">%RH</span></div>
+      <div class="simple-sub">DHT22 sensor</div>
+    </div>
+
+    <!-- Flow rate -->
+    <div class="card flow-card">
+      <h2><i class="fas fa-water"></i> Flow Rate</h2>
+      <div class="simple-val"><span id="flowRate">--</span><span style="font-size:13px;"> L/min</span></div>
+      <div class="simple-sub">Flow sensor</div>
+    </div>
+
+    <!-- Battery -->
+    <div class="card battery-card">
+      <h2><i class="fas fa-wifi"></i> Device Battery</h2>
+      <div class="batt-wrap">
+        <div class="batt-shell" id="battShell">
+          <div class="batt-cell"></div><div class="batt-cell"></div><div class="batt-cell"></div>
+          <div class="batt-cell"></div><div class="batt-cell"></div><div class="batt-cell"></div>
+          <div class="batt-cell"></div>
+        </div>
+        <div class="batt-pct"><span id="battery">--</span>%</div>
+      </div>
+      <div class="simple-sub">Devices: <span id="deviceCount">1</span></div>
+    </div>
+
+  </div>
+
+  <!-- CHART -->
+  <div class="chart-container">
+    <h2><i class="fas fa-chart-line"></i> Real-time Sensor Trends</h2>
+    <div class="chart-wrap">
+      <canvas id="sensorChart"></canvas>
+    </div>
+  </div>
+
+  <!-- TOOLS PANEL -->
+  <div class="tools-panel">
+    <h2><i class="fas fa-tools"></i> Recommended Safety Tools</h2>
+    <div class="condition-alert" id="conditionAlert">
+      <h3 id="conditionTitle">Conditions Normal</h3>
+      <p id="conditionProtocol">Standard safety gear required</p>
+    </div>
+    <div class="tools-grid" id="toolsGrid"></div>
+    <div class="maintenance-tips">
+      <h4><i class="fas fa-lightbulb"></i> Maintenance Protocol</h4>
+      <ul>
+        <li data-num="1">Always wear appropriate PPE before entry</li>
+        <li data-num="2">Check equipment calibration weekly</li>
+        <li data-num="3">Maintain communication with surface team</li>
+        <li data-num="4">Follow lockout-tagout procedures</li>
+      </ul>
+    </div>
+  </div>
+
+  
+  <!-- FOOTER -->
+  <div class="footer">
+    <p>TunnelGuard Pro v2.1 &nbsp;·&nbsp; Control Room UI</p>
+    <p>Updates every 2s</p>
+  </div>
+
+</div>
+
+<!-- HISTORY MODAL -->
+<div id="historyModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeModal()">&times;</span>
+    <h2><i class="fas fa-clock-rotate-left"></i> Historical Data — Last 24 Hours</h2>
+    <div class="table-container">
+      <table id="historyTable">
+        <thead><tr><th>Time</th><th>Temp °C</th><th>Gas PPM</th><th>Water cm</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <button class="btn btn-primary" onclick="exportData()"><i class="fas fa-file-export"></i> Export CSV</button>
+  </div>
+</div>
+
+<!-- MAP MODAL -->
+<div id="mapModal" class="modal">
+  <div class="modal-content modal-map">
+    <span class="close" onclick="closeMap()">&times;</span>
+    <h2><i class="fas fa-map-location-dot"></i> Mumbai Tunnel Map</h2>
+    <div class="map-wrapper">
+      <iframe src="map.html" title="Tunnel Map"></iframe>
+    </div>
+    <div class="map-actions">
+      <button class="btn btn-map" onclick="window.open('map.html','_blank')"><i class="fas fa-expand"></i> Open Full Screen</button>
+    </div>
+  </div>
+</div>
+
+<!-- AI REPORT MODAL -->
+<div id="aiReportModal" class="modal">
+  <div class="modal-content modal-ai">
+    <div class="modal-ai-header">
+      <h2><i class="fas fa-robot"></i> AI Monitoring Report</h2>
+      <span class="close" onclick="closeAIReport()">&times;</span>
+    </div>
+    <div id="aiReportBody"></div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>TunnelGuard | Mumbai Sewer Map</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:'Segoe UI',sans-serif;background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);min-height:100vh;color:white}
+    .header{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;
+      background:rgba(0,0,0,0.4);border-bottom:2px solid #00bfff;flex-wrap:wrap;gap:10px}
+    .header-left{display:flex;align-items:center;gap:14px}
+    .dot{width:10px;height:10px;border-radius:50%;background:#00e676;box-shadow:0 0 8px #00e676;animation:pulse 1.5s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+    .header h1{font-size:18px;color:#00bfff;letter-spacing:1px}
+    .header p{font-size:11px;color:#607080;margin-top:2px}
+    .back-btn{padding:9px 18px;background:linear-gradient(135deg,#00bfff,#0072ff);color:white;
+      border:none;border-radius:8px;cursor:pointer;font-weight:bold;font-size:13px;
+      text-decoration:none;display:flex;align-items:center;gap:8px}
+    .back-btn:hover{opacity:.85}
+    .layout{display:grid;grid-template-columns:340px 1fr;height:calc(100vh - 60px)}
+    .sidebar{background:rgba(0,0,0,0.35);border-right:1px solid rgba(255,255,255,0.08);
+      overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+    .panel{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px}
+    .panel-title{font-size:11px;color:#607080;text-transform:uppercase;letter-spacing:1.2px;
+      margin-bottom:10px;display:flex;align-items:center;gap:6px}
+    .weather-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .weather-item{background:rgba(255,255,255,0.04);border-radius:8px;padding:10px;text-align:center}
+    .weather-item .wval{font-size:22px;font-weight:700;color:#00bfff}
+    .weather-item .wlbl{font-size:10px;color:#607080;margin-top:3px}
+    .weather-main{display:flex;align-items:center;gap:10px;margin-bottom:10px;
+      padding:10px;background:rgba(0,191,255,0.08);border-radius:8px}
+    .weather-icon{font-size:32px}
+    .weather-desc{font-size:13px;color:#ddd}
+    .weather-temp{font-size:26px;font-weight:700;color:#00bfff}
+    .rain-badge{display:inline-block;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700;margin-top:8px}
+    .rain-none  {background:rgba(46,204,113,0.15);color:#2ecc71;border:1px solid #2ecc71}
+    .rain-light {background:rgba(52,152,219,0.15);color:#3498db;border:1px solid #3498db}
+    .rain-medium{background:rgba(243,156,18,0.15);color:#f39c12;border:1px solid #f39c12}
+    .rain-heavy {background:rgba(231,76,60,0.15);color:#e74c3c;border:1px solid #e74c3c}
+    .risk-list{display:flex;flex-direction:column;gap:8px}
+    .risk-item{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;
+      border-radius:8px;background:rgba(255,255,255,0.04);font-size:12px;cursor:pointer;transition:background .2s}
+    .risk-item:hover{background:rgba(255,255,255,0.09)}
+    .risk-badge{padding:3px 8px;border-radius:12px;font-size:10px;font-weight:700}
+    .risk-low   {background:rgba(46,204,113,0.2);color:#2ecc71}
+    .risk-medium{background:rgba(243,156,18,0.2);color:#f39c12}
+    .risk-high  {background:rgba(231,76,60,0.2);color:#e74c3c}
+    .risk-na    {background:rgba(96,112,128,0.2);color:#607080}
+    .device-stat{display:flex;justify-content:space-between;padding:6px 0;
+      border-bottom:1px solid rgba(255,255,255,0.06);font-size:12px}
+    .device-stat:last-child{border-bottom:none}
+    .device-stat .key{color:#607080} .device-stat .val{color:#ddd;font-weight:600}
+    .legend{display:flex;flex-direction:column;gap:6px}
+    .legend-item{display:flex;align-items:center;gap:8px;font-size:12px;color:#aaa}
+    .legend-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+    #map{width:100%;height:100%}
+    .leaflet-popup-content-wrapper{background:#1a2540!important;color:white!important;
+      border:1px solid rgba(255,255,255,0.15)!important;border-radius:12px!important}
+    .leaflet-popup-tip{background:#1a2540!important}
+    .popup-title{font-size:14px;font-weight:700;color:#00bfff;margin-bottom:8px}
+    .popup-row{display:flex;justify-content:space-between;font-size:12px;
+      padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.08)}
+    .popup-row:last-child{border-bottom:none}
+    .popup-key{color:#607080} .popup-val{color:#ddd;font-weight:600}
+    .popup-btn{display:block;margin-top:10px;padding:8px;
+      background:linear-gradient(135deg,#00bfff,#0072ff);color:white;border:none;
+      border-radius:8px;cursor:pointer;font-weight:bold;font-size:12px;text-align:center;text-decoration:none;width:100%}
+    .popup-btn:hover{opacity:.85}
+    .popup-btn-na{display:block;margin-top:10px;padding:8px;background:rgba(96,112,128,0.3);
+      color:#607080;border:1px dashed #607080;border-radius:8px;font-size:12px;text-align:center}
+    .sidebar::-webkit-scrollbar{width:4px}
+    .sidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:4px}
+    @media(max-width:768px){.layout{grid-template-columns:1fr;grid-template-rows:auto 400px}.sidebar{max-height:300px}}
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="dot"></div>
+    <div>
+      <h1>🗺️ TUNNELGUARD — Mumbai Sewer Map</h1>
+      <p>Real-time device locations · Weather · AI risk assessment</p>
+    </div>
+  </div>
+  <!-- FIX: back button uses same origin as current page — no hardcoded IP -->
+  <a id="backBtn" href="#" class="back-btn">
+    <i class="fas fa-arrow-left"></i> Back to Dashboard
+  </a>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="panel">
+      <div class="panel-title"><i class="fas fa-cloud-rain"></i> Mumbai Weather (Live)</div>
+      <div id="weatherContent"><div style="color:#607080;font-size:12px;text-align:center;padding:10px">⏳ Loading...</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title"><i class="fas fa-robot"></i> AI Drainage Risk Assessment</div>
+      <div id="aiRiskSummary" style="font-size:12px;color:#aaa;margin-bottom:10px">Analysing...</div>
+      <div class="risk-list" id="riskList"><div style="color:#607080;font-size:12px;text-align:center;padding:8px">Loading...</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title"><i class="fas fa-microchip"></i> Device Info</div>
+      <div id="deviceInfoPanel" style="font-size:12px;color:#607080;text-align:center;padding:8px">Click a marker to see details</div>
+    </div>
+    <div class="panel">
+      <div class="panel-title"><i class="fas fa-circle"></i> Legend</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#00bfff;box-shadow:0 0 6px #00bfff"></div> Device 1 — Your Active Device</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#2ecc71"></div> Active — Low Risk</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f39c12"></div> Active — Medium Risk</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#e74c3c"></div> Active — High Risk</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#607080;border:2px dashed #aaa"></div> Not Yet Deployed</div>
+      </div>
+    </div>
+  </div>
+  <div id="map"></div>
+</div>
+
+<script>
+// FIX: auto-detect server from page origin — no hardcoded IP anywhere
+const SERVER = window.location.origin;
+// Set back button href dynamically
+document.getElementById('backBtn').href = SERVER;
+
+const devices=[
+  {id:1, name:'Device 1 — Andheri East', lat:19.1136,lng:72.8697,active:true, zone:'Andheri Tunnel A', depth:'45m',section:'C-12',isYours:true},
+  {id:2, name:'Device 2 — Andheri West', lat:19.1195,lng:72.8468,active:true, zone:'Andheri Tunnel B', depth:'38m',section:'B-07'},
+  {id:3, name:'Device 3 — Bandra East',  lat:19.0596,lng:72.8554,active:true, zone:'Bandra Main Drain',depth:'32m',section:'A-03'},
+  {id:4, name:'Device 4 — Bandra West',  lat:19.0544,lng:72.8402,active:true, zone:'Bandra Tunnel C',  depth:'28m',section:'D-11'},
+  {id:5, name:'Device 5 — Dharavi',      lat:19.0368,lng:72.8542,active:false,zone:'Dharavi Drain',    depth:'--', section:'--'},
+  {id:6, name:'Device 6 — Kurla West',   lat:19.0726,lng:72.8797,active:true, zone:'Kurla Tunnel D',   depth:'41m',section:'E-05'},
+  {id:7, name:'Device 7 — Sion',         lat:19.0428,lng:72.8636,active:true, zone:'Sion Main Sewer',  depth:'35m',section:'F-09'},
+  {id:8, name:'Device 8 — Dadar',        lat:19.0178,lng:72.8478,active:false,zone:'Dadar Tunnel E',   depth:'--', section:'--'},
+  {id:9, name:'Device 9 — Worli',        lat:19.0176,lng:72.8179,active:true, zone:'Worli Sea Drain',  depth:'22m',section:'G-02'},
+  {id:10,name:'Device 10 — Lower Parel', lat:18.9984,lng:72.8296,active:false,zone:'Lower Parel Drain',depth:'--', section:'--'},
+  {id:11,name:'Device 11 — Santacruz',   lat:19.0896,lng:72.8508,active:true, zone:'Santacruz Tunnel F',depth:'39m',section:'H-14'},
+  {id:12,name:'Device 12 — Vile Parle',  lat:19.1004,lng:72.8490,active:false,zone:'Vile Parle Drain', depth:'--', section:'--'},
+  {id:13,name:'Device 13 — Malad',       lat:19.1862,lng:72.8481,active:true, zone:'Malad Creek Drain',depth:'44m',section:'I-08'},
+  {id:14,name:'Device 14 — Goregaon',    lat:19.1663,lng:72.8526,active:false,zone:'Goregaon Tunnel G',depth:'--', section:'--'},
+  {id:15,name:'Device 15 — Kandivali',   lat:19.2049,lng:72.8497,active:false,zone:'Kandivali Drain',  depth:'--', section:'--'},
+];
+
+const simulated={
+  2:{temperature:28.5,gas:82, water_level:120,flow_rate:2.1},
+  3:{temperature:31.2,gas:145,water_level:138,flow_rate:1.4},
+  4:{temperature:27.8,gas:58, water_level:95, flow_rate:3.2},
+  6:{temperature:33.1,gas:178,water_level:155,flow_rate:0.8},
+  7:{temperature:29.4,gas:112,water_level:142,flow_rate:1.9},
+  9:{temperature:26.3,gas:44, water_level:88, flow_rate:4.1},
+  11:{temperature:30.7,gas:95, water_level:128,flow_rate:2.7},
+  13:{temperature:34.2,gas:201,water_level:162,flow_rate:0.3},
+};
+
+let weather=null, dev1=null, markers={};
+
+const map=L.map('map',{center:[19.076,72.8777],zoom:12});
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+  attribution:'© OpenStreetMap © CARTO',maxZoom:19
+}).addTo(map);
+
+function mkIcon(color,size=16,glow=false){
+  const sh=glow?`box-shadow:0 0 10px ${color},0 0 20px ${color};`:'';
+  return L.divIcon({className:'',
+    html:`<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2px solid rgba(255,255,255,0.6);${sh}cursor:pointer"></div>`,
+    iconSize:[size,size],iconAnchor:[size/2,size/2],popupAnchor:[0,-size/2]});
+}
+function mkNA(){
+  return L.divIcon({className:'',
+    html:`<div style="width:14px;height:14px;border-radius:50%;background:#1a2540;border:2px dashed #607080;cursor:pointer"></div>`,
+    iconSize:[14,14],iconAnchor:[7,7],popupAnchor:[0,-7]});
+}
+
+function calcRisk(id,r,w){
+  if(!r)return{level:'na',score:0,reasons:[]};
+  const{temperature:t,gas:g,water_level:wl,flow_rate:f}=r;
+  let score=0;const reasons=[];
+  if(wl>150){score+=35;reasons.push('⚠️ Water critical');}
+  else if(wl>130){score+=15;reasons.push('Water elevated');}
+  if(g>200){score+=35;reasons.push('⚠️ Gas dangerous');}
+  else if(g>170){score+=18;reasons.push('Gas elevated');}
+  if(t>40){score+=15;reasons.push('High temp');}
+  else if(t>35){score+=7;reasons.push('Elevated temp');}
+  if(f<0.5&&wl>120){score+=18;reasons.push('Low flow — blockage?');}
+  if(w){
+    const rain=w.rain?.['1h']||0;
+    if(rain>20){score+=35;reasons.push(`Heavy rain ${rain}mm/h`);}
+    else if(rain>10){score+=20;reasons.push(`Moderate rain ${rain}mm/h`);}
+    else if(rain>2){score+=10;reasons.push(`Light rain ${rain}mm/h`);}
+    if(w.main?.humidity>90){score+=5;reasons.push('High humidity');}
+  }
+  const level=score>=60?'high':score>=30?'medium':'low';
+  return{level,score,reasons};
+}
+
+function riskColor(l){return{high:'#e74c3c',medium:'#f39c12',low:'#2ecc71',na:'#607080'}[l];}
+
+function buildPopup(dev,r,risk){
+  if(!dev.active)return`
+    <div class="popup-title">📍 ${dev.name}</div>
+    <div style="color:#607080;font-size:12px;margin-bottom:8px">${dev.zone}</div>
+    <div style="padding:10px;background:rgba(96,112,128,0.15);border-radius:8px;text-align:center;color:#607080;font-size:13px">
+      🔧 Not yet deployed</div>
+    <div class="popup-btn-na">📅 Scheduled for deployment</div>`;
+  const rc=riskColor(risk.level);
+  const rows=r?`
+    <div class="popup-row"><span class="popup-key">Temperature</span><span class="popup-val">${r.temperature}°C</span></div>
+    <div class="popup-row"><span class="popup-key">Gas</span><span class="popup-val">${r.gas} PPM</span></div>
+    <div class="popup-row"><span class="popup-key">Water</span><span class="popup-val">${r.water_level} cm</span></div>
+    <div class="popup-row"><span class="popup-key">Flow</span><span class="popup-val">${r.flow_rate} L/min</span></div>`:'';
+  if(dev.id===1)return`
+    <div class="popup-title">⭐ ${dev.name}</div>
+    <div style="color:#607080;font-size:11px;margin-bottom:8px">${dev.zone} · ${dev.section} · ${dev.depth}</div>
+    <div style="padding:4px 8px;background:rgba(0,191,255,0.15);border-radius:6px;font-size:10px;color:#00bfff;margin-bottom:8px">YOUR ACTIVE DEVICE</div>
+    ${r?rows:'<div style="color:#607080;font-size:12px">Loading live data...</div>'}
+    <div class="popup-row"><span class="popup-key">Risk</span><span class="popup-val" style="color:${rc}">${risk.level.toUpperCase()}</span></div>
+    <a href="${SERVER}" class="popup-btn"><i class="fas fa-tachometer-alt"></i> Open Dashboard</a>`;
+  return`
+    <div class="popup-title">📍 ${dev.name}</div>
+    <div style="color:#607080;font-size:11px;margin-bottom:8px">${dev.zone} · ${dev.section} · ${dev.depth}</div>
+    ${rows}
+    <div class="popup-row"><span class="popup-key">Risk</span><span class="popup-val" style="color:${rc}">${risk.level.toUpperCase()} (${risk.score}pts)</span></div>
+    ${risk.reasons.length?`<div style="margin-top:6px;font-size:11px;color:#607080">${risk.reasons.map(r=>`• ${r}`).join('<br>')}</div>`:''}`;
+}
+
+function showDeviceInfo(dev,r,risk){
+  const p=document.getElementById('deviceInfoPanel');
+  if(!dev.active){p.innerHTML=`<div style="text-align:center;padding:10px">🔧<br><b style="color:#ddd">${dev.name}</b><br><span style="color:#607080;font-size:11px">Not deployed</span></div>`;return;}
+  const rc=riskColor(risk.level);
+  p.innerHTML=`
+    <div style="font-weight:700;color:${dev.id===1?'#00bfff':'#ddd'};margin-bottom:2px">${dev.name}</div>
+    <div style="font-size:11px;color:#607080;margin-bottom:10px">${dev.zone}</div>
+    ${r?`<div class="device-stat"><span class="key">Temp</span><span class="val">${r.temperature}°C</span></div>
+    <div class="device-stat"><span class="key">Gas</span><span class="val">${r.gas} PPM</span></div>
+    <div class="device-stat"><span class="key">Water</span><span class="val">${r.water_level} cm</span></div>
+    <div class="device-stat"><span class="key">Flow</span><span class="val">${r.flow_rate} L/min</span></div>`:''}
+    <div class="device-stat"><span class="key">Section</span><span class="val">${dev.section}</span></div>
+    <div class="device-stat"><span class="key">Depth</span><span class="val">${dev.depth}</span></div>
+    <div class="device-stat"><span class="key">Risk</span><span class="val" style="color:${rc}">${risk.level.toUpperCase()}</span></div>
+    ${risk.reasons.length?`<div style="margin-top:8px;font-size:11px;color:#607080;line-height:1.6">${risk.reasons.map(x=>`• ${x}`).join('<br>')}</div>`:''}
+    ${dev.id===1?`<a href="${SERVER}" style="display:block;margin-top:10px;padding:8px;background:linear-gradient(135deg,#00bfff,#0072ff);color:white;border-radius:8px;text-align:center;text-decoration:none;font-size:12px;font-weight:bold">Open Dashboard</a>`:''}`;
+}
+
+function updateRiskList(){
+  const list=document.getElementById('riskList');
+  const sumEl=document.getElementById('aiRiskSummary');
+  const active=devices.filter(d=>d.active).map(d=>{
+    const r=d.id===1&&dev1?dev1:simulated[d.id];
+    return{dev:d,r,risk:calcRisk(d.id,r,weather)};
+  }).sort((a,b)=>b.risk.score-a.risk.score);
+  const hi=active.filter(d=>d.risk.level==='high').length;
+  const med=active.filter(d=>d.risk.level==='medium').length;
+  const rain=weather?.rain?.['1h']||0;
+  let sum=hi>0?`🚨 ${hi} tunnel(s) HIGH risk.${rain>10?' Heavy rain increasing risk.':''} Inspect immediately.`
+    :med>0?`⚠️ ${med} tunnel(s) MEDIUM risk.${rain>2?' Rainfall elevating load.':''} Monitor closely.`
+    :`✅ All tunnels safe.${rain===0?' No rain — optimal conditions.':''}`;
+  sumEl.textContent=sum;
+  sumEl.style.color=hi>0?'#e74c3c':med>0?'#f39c12':'#2ecc71';
+  list.innerHTML=active.slice(0,8).map(({dev,risk})=>`
+    <div class="risk-item" onclick="focusDev(${dev.id})">
+      <span style="color:#ddd">${dev.name.replace('Device ','D')}</span>
+      <span class="risk-badge risk-${risk.level}">${risk.level.toUpperCase()}</span>
+    </div>`).join('')
+    +(devices.filter(d=>!d.active).length?`<div style="font-size:11px;color:#405060;text-align:center;margin-top:6px">${devices.filter(d=>!d.active).length} pending deployment</div>`:'');
+}
+
+function focusDev(id){
+  const m=markers[id];if(!m)return;
+  map.setView([m.dev.lat,m.dev.lng],14);
+  m.marker.openPopup();
+  showDeviceInfo(m.dev,m.r,m.risk);
+}
+
+function placeMarkers(){
+  devices.forEach(dev=>{
+    const r=dev.id===1&&dev1?dev1:simulated[dev.id]||null;
+    const risk=dev.active?calcRisk(dev.id,r,weather):{level:'na',score:0,reasons:[]};
+    let icon=!dev.active?mkNA():dev.id===1?mkIcon('#00bfff',20,true):mkIcon(riskColor(risk.level));
+    const marker=L.marker([dev.lat,dev.lng],{icon}).addTo(map).bindPopup(buildPopup(dev,r,risk));
+    marker.on('click',()=>showDeviceInfo(dev,r,risk));
+    markers[dev.id]={marker,dev,r,risk};
+  });
+}
+
+function refreshMarkers(){
+  devices.forEach(dev=>{
+    if(!markers[dev.id])return;
+    const r=dev.id===1&&dev1?dev1:simulated[dev.id];
+    const risk=dev.active?calcRisk(dev.id,r,weather):{level:'na'};
+    markers[dev.id].r=r;markers[dev.id].risk=risk;
+    const icon=!dev.active?mkNA():dev.id===1?mkIcon('#00bfff',20,true):mkIcon(riskColor(risk.level));
+    markers[dev.id].marker.setIcon(icon);
+    markers[dev.id].marker.setPopupContent(buildPopup(dev,r,risk));
+  });
+}
+
+// FIX: weather fetched via server proxy — OWM key no longer exposed client-side
+async function fetchWeather(){
+  const el=document.getElementById('weatherContent');
+  try{
+    const res=await fetch(SERVER+'/api/weather');
+    const d=await res.json();
+    if(d.error) throw new Error(d.error);
+    weather=d;
+    const t=d.main.temp.toFixed(1),h=d.main.humidity,desc=d.weather[0].description;
+    const wind=d.wind.speed.toFixed(1),rain=d.rain?.['1h']||0;
+    const emoji=rain>10?'⛈️':rain>0?'🌧️':{Clear:'☀️',Clouds:'☁️',Drizzle:'🌦️',
+      Thunderstorm:'⛈️',Snow:'❄️',Mist:'🌫️',Fog:'🌫️',Haze:'🌫️'}[d.weather[0].main]||'🌡️';
+    let rc='rain-none',rl='☀️ No Rain';
+    if(rain>20){rc='rain-heavy';rl=`🌧️ Heavy ${rain}mm/h`;}
+    else if(rain>10){rc='rain-medium';rl=`🌦️ Moderate ${rain}mm/h`;}
+    else if(rain>2){rc='rain-light';rl=`🌂 Light ${rain}mm/h`;}
+    el.innerHTML=`
+      <div class="weather-main">
+        <div class="weather-icon">${emoji}</div>
+        <div><div class="weather-temp">${t}°C</div><div class="weather-desc">${desc}</div></div>
+      </div>
+      <div class="weather-grid">
+        <div class="weather-item"><div class="wval">${h}%</div><div class="wlbl">Humidity</div></div>
+        <div class="weather-item"><div class="wval">${wind}</div><div class="wlbl">Wind m/s</div></div>
+        <div class="weather-item"><div class="wval">${rain}</div><div class="wlbl">Rain mm/h</div></div>
+        <div class="weather-item"><div class="wval">${d.main.pressure}</div><div class="wlbl">hPa</div></div>
+      </div>
+      <span class="rain-badge ${rc}">${rl}</span>`;
+    updateRiskList();refreshMarkers();
+  }catch(e){
+    weather={main:{temp:29.5,humidity:82,pressure:1008},weather:[{main:'Clouds',description:'partly cloudy'}],wind:{speed:3.2},rain:{'1h':0}};
+    el.innerHTML=`<div class="weather-main"><div class="weather-icon">⛅</div>
+      <div><div class="weather-temp">29.5°C</div><div class="weather-desc">Partly cloudy — Mumbai</div></div></div>
+      <div class="weather-grid">
+        <div class="weather-item"><div class="wval">82%</div><div class="wlbl">Humidity</div></div>
+        <div class="weather-item"><div class="wval">3.2</div><div class="wlbl">Wind m/s</div></div>
+        <div class="weather-item"><div class="wval">0</div><div class="wlbl">Rain mm/h</div></div>
+        <div class="weather-item"><div class="wval">1008</div><div class="wlbl">hPa</div></div>
+      </div>
+      <span class="rain-badge rain-none">☀️ No Rain (fallback)</span>`;
+    updateRiskList();refreshMarkers();
+  }
+}
+
+async function fetchDev1(){
+  try{
+    const res=await fetch(SERVER+'/api/latest');
+    const d=await res.json();
+    dev1={temperature:d.temperature,gas:d.gas,water_level:d.water_level,flow_rate:d.flow_rate||0};
+    if(markers[1]){
+      const risk=calcRisk(1,dev1,weather);
+      markers[1].r=dev1;markers[1].risk=risk;
+      markers[1].marker.setPopupContent(buildPopup(devices[0],dev1,risk));
+    }
+    updateRiskList();
+  }catch(e){console.log('Dev1 fetch failed');}
+}
+
+placeMarkers();updateRiskList();fetchWeather();fetchDev1();
+setInterval(()=>{fetchDev1();fetchWeather();},10000);
+</script>
+</body>
+</html>
